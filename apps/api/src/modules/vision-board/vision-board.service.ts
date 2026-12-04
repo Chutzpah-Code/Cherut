@@ -1,4 +1,9 @@
-import { Injectable, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ForbiddenException,
+  Logger,
+} from '@nestjs/common';
 import { FirebaseService } from '../../config/firebase.service';
 import { CloudinaryService } from '../../config/cloudinary.service';
 import { CreateVisionBoardItemDto } from './dto/create-vision-board-item.dto';
@@ -29,7 +34,12 @@ export class VisionBoardService {
   private readonly logger = new Logger(VisionBoardService.name);
   private readonly COLLECTION_NAME = 'vision-board-items';
   private readonly MAX_FILE_SIZE = 1 * 1024 * 1024; // 1MB em bytes
-  private readonly ALLOWED_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+  private readonly ALLOWED_MIME_TYPES = [
+    'image/jpeg',
+    'image/jpg',
+    'image/png',
+    'image/webp',
+  ];
 
   private readonly LOGS_COLLECTION = 'visionBoardPracticeLogs';
   private readonly SESSION_STATE_COLLECTION = 'visionBoardSessionState';
@@ -78,9 +88,14 @@ export class VisionBoardService {
 
     try {
       // Upload para o Cloudinary
-      const imageUrl = await this.cloudinaryService.uploadImage(file.buffer, userId);
+      const imageUrl = await this.cloudinaryService.uploadImage(
+        file.buffer,
+        userId,
+      );
 
-      this.logger.log(`Image uploaded successfully to Cloudinary for user: ${userId}`);
+      this.logger.log(
+        `Image uploaded successfully to Cloudinary for user: ${userId}`,
+      );
 
       return { imageUrl };
     } catch (error) {
@@ -100,7 +115,11 @@ export class VisionBoardService {
     userId: string,
     file: Express.Multer.File,
     durationSec: number,
-  ): Promise<{ audioFileUrl: string; audioDurationSec: number; audioSizeBytes: number }> {
+  ): Promise<{
+    audioFileUrl: string;
+    audioDurationSec: number;
+    audioSizeBytes: number;
+  }> {
     if (!this.ALLOWED_AUDIO_MIME_TYPES.includes(file.mimetype)) {
       throw new BadRequestException(
         `Invalid file type. Allowed types: ${this.ALLOWED_AUDIO_MIME_TYPES.join(', ')}`,
@@ -120,9 +139,18 @@ export class VisionBoardService {
     }
 
     try {
-      const audioFileUrl = await this.cloudinaryService.uploadVisionBoardAudio(file.buffer, userId);
-      this.logger.log(`Audio uploaded successfully to Cloudinary for user: ${userId}`);
-      return { audioFileUrl, audioDurationSec: durationSec, audioSizeBytes: file.size };
+      const audioFileUrl = await this.cloudinaryService.uploadVisionBoardAudio(
+        file.buffer,
+        userId,
+      );
+      this.logger.log(
+        `Audio uploaded successfully to Cloudinary for user: ${userId}`,
+      );
+      return {
+        audioFileUrl,
+        audioDurationSec: durationSec,
+        audioSizeBytes: file.size,
+      };
     } catch (error) {
       this.logger.error('Error uploading audio to Cloudinary', error);
       throw new BadRequestException('Failed to upload audio');
@@ -132,13 +160,38 @@ export class VisionBoardService {
   /**
    * Criar item no Vision Board
    */
+  // findAll() orders by `order` — Firestore excludes any document missing
+  // that field from an orderBy'd query entirely, so an item created without
+  // one would never appear in any list again. Query raw (no orderBy) so
+  // already-broken docs are still accounted for when picking the next value.
+  private async getNextOrder(userId: string): Promise<number> {
+    const db = this.firebaseService.getFirestore();
+    const snapshot = await db
+      .collection(this.COLLECTION_NAME)
+      .where('userId', '==', userId)
+      .get();
+
+    let maxOrder = -1;
+    snapshot.docs.forEach((doc) => {
+      const order = doc.data().order;
+      if (typeof order === 'number' && order > maxOrder) maxOrder = order;
+    });
+
+    return maxOrder + 1;
+  }
+
   async create(userId: string, dto: CreateVisionBoardItemDto) {
     const db = this.firebaseService.getFirestore();
 
     // Validar que a URL da imagem pertence ao Cloudinary
     if (!dto.imageUrl.includes('cloudinary.com')) {
-      throw new BadRequestException('Invalid image URL. Must be a Cloudinary URL.');
+      throw new BadRequestException(
+        'Invalid image URL. Must be a Cloudinary URL.',
+      );
     }
+
+    const order =
+      dto.order !== undefined ? dto.order : await this.getNextOrder(userId);
 
     // Remove campos undefined (Firestore não aceita undefined)
     const itemData: any = {
@@ -147,37 +200,54 @@ export class VisionBoardService {
       imageUrl: dto.imageUrl,
       isActive: dto.isActive !== undefined ? dto.isActive : true,
       completed: dto.completed !== undefined ? dto.completed : false,
+      order,
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     };
 
     // Só adiciona campos opcionais que não são undefined
     if (dto.description !== undefined) itemData.description = dto.description;
-    if (dto.fullDescription !== undefined) itemData.fullDescription = dto.fullDescription;
+    if (dto.fullDescription !== undefined)
+      itemData.fullDescription = dto.fullDescription;
     if (dto.dueDate !== undefined) itemData.dueDate = dto.dueDate;
-    if (dto.order !== undefined) itemData.order = dto.order;
 
     // Visualization practice ("Visualizar e agir")
     if (dto.objectiveId !== undefined) itemData.objectiveId = dto.objectiveId;
-    if (dto.plannedPracticeDurationMinutes !== undefined) itemData.plannedPracticeDurationMinutes = dto.plannedPracticeDurationMinutes;
-    if (dto.currentEmotion !== undefined) itemData.currentEmotion = dto.currentEmotion;
-    if (dto.currentEnergy !== undefined) itemData.currentEnergy = dto.currentEnergy;
-    if (dto.currentConfidence !== undefined) itemData.currentConfidence = dto.currentConfidence;
-    if (dto.desiredState !== undefined) itemData.desiredState = dto.desiredState;
-    if (dto.empoweringBelief !== undefined) itemData.empoweringBelief = dto.empoweringBelief;
-    if (dto.outcomeVisualizationText !== undefined) itemData.outcomeVisualizationText = dto.outcomeVisualizationText;
-    if (dto.processVisualizationText !== undefined) itemData.processVisualizationText = dto.processVisualizationText;
-    if (dto.likelyObstacle !== undefined) itemData.likelyObstacle = dto.likelyObstacle;
-    if (dto.obstacleResponse !== undefined) itemData.obstacleResponse = dto.obstacleResponse;
+    if (dto.plannedPracticeDurationMinutes !== undefined)
+      itemData.plannedPracticeDurationMinutes =
+        dto.plannedPracticeDurationMinutes;
+    if (dto.currentEmotion !== undefined)
+      itemData.currentEmotion = dto.currentEmotion;
+    if (dto.currentEnergy !== undefined)
+      itemData.currentEnergy = dto.currentEnergy;
+    if (dto.currentConfidence !== undefined)
+      itemData.currentConfidence = dto.currentConfidence;
+    if (dto.desiredState !== undefined)
+      itemData.desiredState = dto.desiredState;
+    if (dto.empoweringBelief !== undefined)
+      itemData.empoweringBelief = dto.empoweringBelief;
+    if (dto.outcomeVisualizationText !== undefined)
+      itemData.outcomeVisualizationText = dto.outcomeVisualizationText;
+    if (dto.processVisualizationText !== undefined)
+      itemData.processVisualizationText = dto.processVisualizationText;
+    if (dto.likelyObstacle !== undefined)
+      itemData.likelyObstacle = dto.likelyObstacle;
+    if (dto.obstacleResponse !== undefined)
+      itemData.obstacleResponse = dto.obstacleResponse;
     if (dto.nextAction !== undefined) itemData.nextAction = dto.nextAction;
-    if (dto.nextActionDueDate !== undefined) itemData.nextActionDueDate = dto.nextActionDueDate;
+    if (dto.nextActionDueDate !== undefined)
+      itemData.nextActionDueDate = dto.nextActionDueDate;
 
     // Audio (plays during visualization)
     if (dto.audioType !== undefined) itemData.audioType = dto.audioType;
-    if (dto.audioTrackId !== undefined) itemData.audioTrackId = dto.audioTrackId;
-    if (dto.audioFileUrl !== undefined) itemData.audioFileUrl = dto.audioFileUrl;
-    if (dto.audioDurationSec !== undefined) itemData.audioDurationSec = dto.audioDurationSec;
-    if (dto.audioSizeBytes !== undefined) itemData.audioSizeBytes = dto.audioSizeBytes;
+    if (dto.audioTrackId !== undefined)
+      itemData.audioTrackId = dto.audioTrackId;
+    if (dto.audioFileUrl !== undefined)
+      itemData.audioFileUrl = dto.audioFileUrl;
+    if (dto.audioDurationSec !== undefined)
+      itemData.audioDurationSec = dto.audioDurationSec;
+    if (dto.audioSizeBytes !== undefined)
+      itemData.audioSizeBytes = dto.audioSizeBytes;
 
     const docRef = await db.collection(this.COLLECTION_NAME).add(itemData);
     const doc = await docRef.get();
@@ -240,7 +310,9 @@ export class VisionBoardService {
 
     // Verificar se o item pertence ao usuário
     if (data.userId !== userId) {
-      throw new ForbiddenException('You do not have permission to access this item');
+      throw new ForbiddenException(
+        'You do not have permission to access this item',
+      );
     }
 
     return {
@@ -270,7 +342,9 @@ export class VisionBoardService {
 
       // Verificar permissão
       if (data.userId !== userId) {
-        throw new ForbiddenException('You do not have permission to update this item');
+        throw new ForbiddenException(
+          'You do not have permission to update this item',
+        );
       }
 
       // Se está atualizando a imagem, validar URL (skip validation temporarily for debugging)
@@ -285,8 +359,10 @@ export class VisionBoardService {
 
       // Só adiciona campos que não são undefined
       if (dto.title !== undefined) updateData.title = dto.title;
-      if (dto.description !== undefined) updateData.description = dto.description;
-      if (dto.fullDescription !== undefined) updateData.fullDescription = dto.fullDescription;
+      if (dto.description !== undefined)
+        updateData.description = dto.description;
+      if (dto.fullDescription !== undefined)
+        updateData.fullDescription = dto.fullDescription;
       if (dto.imageUrl !== undefined) updateData.imageUrl = dto.imageUrl;
       if (dto.dueDate !== undefined) updateData.dueDate = dto.dueDate;
       if (dto.order !== undefined) updateData.order = dto.order;
@@ -294,26 +370,43 @@ export class VisionBoardService {
       if (dto.completed !== undefined) updateData.completed = dto.completed;
 
       // Visualization practice ("Visualizar e agir")
-      if (dto.objectiveId !== undefined) updateData.objectiveId = dto.objectiveId;
-      if (dto.plannedPracticeDurationMinutes !== undefined) updateData.plannedPracticeDurationMinutes = dto.plannedPracticeDurationMinutes;
-      if (dto.currentEmotion !== undefined) updateData.currentEmotion = dto.currentEmotion;
-      if (dto.currentEnergy !== undefined) updateData.currentEnergy = dto.currentEnergy;
-      if (dto.currentConfidence !== undefined) updateData.currentConfidence = dto.currentConfidence;
-      if (dto.desiredState !== undefined) updateData.desiredState = dto.desiredState;
-      if (dto.empoweringBelief !== undefined) updateData.empoweringBelief = dto.empoweringBelief;
-      if (dto.outcomeVisualizationText !== undefined) updateData.outcomeVisualizationText = dto.outcomeVisualizationText;
-      if (dto.processVisualizationText !== undefined) updateData.processVisualizationText = dto.processVisualizationText;
-      if (dto.likelyObstacle !== undefined) updateData.likelyObstacle = dto.likelyObstacle;
-      if (dto.obstacleResponse !== undefined) updateData.obstacleResponse = dto.obstacleResponse;
+      if (dto.objectiveId !== undefined)
+        updateData.objectiveId = dto.objectiveId;
+      if (dto.plannedPracticeDurationMinutes !== undefined)
+        updateData.plannedPracticeDurationMinutes =
+          dto.plannedPracticeDurationMinutes;
+      if (dto.currentEmotion !== undefined)
+        updateData.currentEmotion = dto.currentEmotion;
+      if (dto.currentEnergy !== undefined)
+        updateData.currentEnergy = dto.currentEnergy;
+      if (dto.currentConfidence !== undefined)
+        updateData.currentConfidence = dto.currentConfidence;
+      if (dto.desiredState !== undefined)
+        updateData.desiredState = dto.desiredState;
+      if (dto.empoweringBelief !== undefined)
+        updateData.empoweringBelief = dto.empoweringBelief;
+      if (dto.outcomeVisualizationText !== undefined)
+        updateData.outcomeVisualizationText = dto.outcomeVisualizationText;
+      if (dto.processVisualizationText !== undefined)
+        updateData.processVisualizationText = dto.processVisualizationText;
+      if (dto.likelyObstacle !== undefined)
+        updateData.likelyObstacle = dto.likelyObstacle;
+      if (dto.obstacleResponse !== undefined)
+        updateData.obstacleResponse = dto.obstacleResponse;
       if (dto.nextAction !== undefined) updateData.nextAction = dto.nextAction;
-      if (dto.nextActionDueDate !== undefined) updateData.nextActionDueDate = dto.nextActionDueDate;
+      if (dto.nextActionDueDate !== undefined)
+        updateData.nextActionDueDate = dto.nextActionDueDate;
 
       // Audio (plays during visualization)
       if (dto.audioType !== undefined) updateData.audioType = dto.audioType;
-      if (dto.audioTrackId !== undefined) updateData.audioTrackId = dto.audioTrackId;
-      if (dto.audioFileUrl !== undefined) updateData.audioFileUrl = dto.audioFileUrl;
-      if (dto.audioDurationSec !== undefined) updateData.audioDurationSec = dto.audioDurationSec;
-      if (dto.audioSizeBytes !== undefined) updateData.audioSizeBytes = dto.audioSizeBytes;
+      if (dto.audioTrackId !== undefined)
+        updateData.audioTrackId = dto.audioTrackId;
+      if (dto.audioFileUrl !== undefined)
+        updateData.audioFileUrl = dto.audioFileUrl;
+      if (dto.audioDurationSec !== undefined)
+        updateData.audioDurationSec = dto.audioDurationSec;
+      if (dto.audioSizeBytes !== undefined)
+        updateData.audioSizeBytes = dto.audioSizeBytes;
 
       await docRef.update(updateData);
 
@@ -349,7 +442,9 @@ export class VisionBoardService {
 
     // Verificar permissão
     if (data.userId !== userId) {
-      throw new ForbiddenException('You do not have permission to delete this item');
+      throw new ForbiddenException(
+        'You do not have permission to delete this item',
+      );
     }
 
     // Deletar imagem do Storage
@@ -400,7 +495,9 @@ export class VisionBoardService {
 
       // Verificar permissão
       if (data.userId !== userId) {
-        throw new ForbiddenException('You do not have permission to reorder these items');
+        throw new ForbiddenException(
+          'You do not have permission to reorder these items',
+        );
       }
 
       batch.update(docRef, {
@@ -414,7 +511,6 @@ export class VisionBoardService {
     return { message: 'Order updated successfully' };
   }
 
-
   /**
    * Archive/Unarchive vision board item (toggle isActive status)
    */
@@ -423,7 +519,8 @@ export class VisionBoardService {
     const db = this.firebaseService.getFirestore();
 
     // Handle legacy data - if isActive is undefined, default to true (active)
-    const currentActiveStatus = item.isActive !== undefined ? item.isActive : true;
+    const currentActiveStatus =
+      item.isActive !== undefined ? item.isActive : true;
     const newActiveStatus = !currentActiveStatus;
 
     await db.collection(this.COLLECTION_NAME).doc(itemId).update({
@@ -431,9 +528,14 @@ export class VisionBoardService {
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     });
 
-    this.logger.log(`Vision board item ${itemId} isActive changed from ${currentActiveStatus} to ${newActiveStatus}`);
+    this.logger.log(
+      `Vision board item ${itemId} isActive changed from ${currentActiveStatus} to ${newActiveStatus}`,
+    );
 
-    const updatedDoc = await db.collection(this.COLLECTION_NAME).doc(itemId).get();
+    const updatedDoc = await db
+      .collection(this.COLLECTION_NAME)
+      .doc(itemId)
+      .get();
 
     return {
       id: updatedDoc.id,
@@ -519,7 +621,9 @@ export class VisionBoardService {
       });
     }
 
-    const sessionStateRef = db.collection(this.SESSION_STATE_COLLECTION).doc(userId);
+    const sessionStateRef = db
+      .collection(this.SESSION_STATE_COLLECTION)
+      .doc(userId);
     batch.set(
       sessionStateRef,
       {
@@ -543,10 +647,18 @@ export class VisionBoardService {
    */
   async getSessionState(userId: string) {
     const db = this.firebaseService.getFirestore();
-    const doc = await db.collection(this.SESSION_STATE_COLLECTION).doc(userId).get();
+    const doc = await db
+      .collection(this.SESSION_STATE_COLLECTION)
+      .doc(userId)
+      .get();
 
     if (!doc.exists) {
-      return { lastFeeling: null, lastEnergy: null, lastConfidence: null, lastSessionAt: null };
+      return {
+        lastFeeling: null,
+        lastEnergy: null,
+        lastConfidence: null,
+        lastSessionAt: null,
+      };
     }
 
     const data = doc.data() as any;
@@ -587,7 +699,11 @@ export class VisionBoardService {
 
     const summary: Record<
       string,
-      { last7Days: boolean[]; totalCount: number; lastPracticedAt: string | null }
+      {
+        last7Days: boolean[];
+        totalCount: number;
+        lastPracticedAt: string | null;
+      }
     > = {};
 
     logsByItem.forEach((dates, itemId) => {

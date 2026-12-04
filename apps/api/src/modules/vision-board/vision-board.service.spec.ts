@@ -86,9 +86,9 @@ describe('VisionBoardService', () => {
       ({ mimetype, size, buffer: Buffer.from('img') }) as any;
 
     it('rejects unsupported MIME type', async () => {
-      await expect(service.uploadImage(USER, file('image/gif', 100))).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.uploadImage(USER, file('image/gif', 100)),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('rejects file exceeding 1MB', async () => {
@@ -102,18 +102,26 @@ describe('VisionBoardService', () => {
         'https://res.cloudinary.com/test/image/upload/v1/dream.jpg',
       );
 
-      const result = await service.uploadImage(USER, file('image/png', 500 * 1024));
+      const result = await service.uploadImage(
+        USER,
+        file('image/png', 500 * 1024),
+      );
 
-      expect(mockCloudinaryService.uploadImage).toHaveBeenCalledWith(expect.any(Buffer), USER);
+      expect(mockCloudinaryService.uploadImage).toHaveBeenCalledWith(
+        expect.any(Buffer),
+        USER,
+      );
       expect(result.imageUrl).toContain('cloudinary.com');
     });
 
     it('throws BadRequestException if Cloudinary upload fails', async () => {
-      mockCloudinaryService.uploadImage.mockRejectedValue(new Error('network error'));
-
-      await expect(service.uploadImage(USER, file('image/jpeg', 100))).rejects.toThrow(
-        BadRequestException,
+      mockCloudinaryService.uploadImage.mockRejectedValue(
+        new Error('network error'),
       );
+
+      await expect(
+        service.uploadImage(USER, file('image/jpeg', 100)),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
@@ -121,13 +129,16 @@ describe('VisionBoardService', () => {
 
   describe('create', () => {
     it('creates item and returns persisted doc', async () => {
-      const docRef = { get: jest.fn().mockResolvedValue(docOf('item-1', mockItem)) };
+      mockFirestore.get.mockResolvedValue(snap([]));
+      const docRef = {
+        get: jest.fn().mockResolvedValue(docOf('item-1', mockItem)),
+      };
       mockFirestore.add.mockResolvedValue(docRef);
 
-      const result = await service.create(USER, {
+      const result = (await service.create(USER, {
         title: 'My Dream',
         imageUrl: 'https://res.cloudinary.com/test/image/upload/dream.jpg',
-      } as any) as any;
+      } as any)) as any;
 
       expect(mockFirestore.add).toHaveBeenCalled();
       expect(result.id).toBe('item-1');
@@ -143,7 +154,10 @@ describe('VisionBoardService', () => {
     });
 
     it('defaults isActive to true when not provided', async () => {
-      const docRef = { get: jest.fn().mockResolvedValue(docOf('item-2', mockItem)) };
+      mockFirestore.get.mockResolvedValue(snap([]));
+      const docRef = {
+        get: jest.fn().mockResolvedValue(docOf('item-2', mockItem)),
+      };
       mockFirestore.add.mockResolvedValue(docRef);
 
       await service.create(USER, {
@@ -154,6 +168,61 @@ describe('VisionBoardService', () => {
       const addArg = mockFirestore.add.mock.calls[0][0];
       expect(addArg.isActive).toBe(true);
     });
+
+    it('defaults order to 0 when the user has no existing items', async () => {
+      mockFirestore.get.mockResolvedValue(snap([]));
+      const docRef = {
+        get: jest.fn().mockResolvedValue(docOf('item-3', mockItem)),
+      };
+      mockFirestore.add.mockResolvedValue(docRef);
+
+      await service.create(USER, {
+        title: 'First goal',
+        imageUrl: 'https://res.cloudinary.com/x/image/upload/x.jpg',
+      } as any);
+
+      const addArg = mockFirestore.add.mock.calls[0][0];
+      expect(addArg.order).toBe(0);
+    });
+
+    it('defaults order to one past the highest existing order, ignoring items missing it', async () => {
+      mockFirestore.get.mockResolvedValue(
+        snap([
+          { id: 'a', data: { ...mockItem, order: 2 } },
+          { id: 'b', data: { ...mockItem } }, // legacy item with no order field
+          { id: 'c', data: { ...mockItem, order: 5 } },
+        ]),
+      );
+      const docRef = {
+        get: jest.fn().mockResolvedValue(docOf('item-4', mockItem)),
+      };
+      mockFirestore.add.mockResolvedValue(docRef);
+
+      await service.create(USER, {
+        title: 'Newest goal',
+        imageUrl: 'https://res.cloudinary.com/x/image/upload/x.jpg',
+      } as any);
+
+      const addArg = mockFirestore.add.mock.calls[0][0];
+      expect(addArg.order).toBe(6);
+    });
+
+    it('uses an explicit order from the DTO instead of computing one', async () => {
+      const docRef = {
+        get: jest.fn().mockResolvedValue(docOf('item-5', mockItem)),
+      };
+      mockFirestore.add.mockResolvedValue(docRef);
+
+      await service.create(USER, {
+        title: 'Reordered goal',
+        imageUrl: 'https://res.cloudinary.com/x/image/upload/x.jpg',
+        order: 42,
+      } as any);
+
+      expect(mockFirestore.get).not.toHaveBeenCalled();
+      const addArg = mockFirestore.add.mock.calls[0][0];
+      expect(addArg.order).toBe(42);
+    });
   });
 
   // ─── findAll ────────────────────────────────────────────────────────────────
@@ -161,7 +230,11 @@ describe('VisionBoardService', () => {
   describe('findAll', () => {
     // data passed to snap must NOT include 'id' — service does { id: doc.id, ...doc.data() }
     // so any 'id' in data() would overwrite doc.id
-    const itemData = { userId: USER, title: 'My Dream', imageUrl: mockItem.imageUrl };
+    const itemData = {
+      userId: USER,
+      title: 'My Dream',
+      imageUrl: mockItem.imageUrl,
+    };
 
     it('returns only active items by default', async () => {
       mockFirestore.get.mockResolvedValue(
@@ -171,7 +244,7 @@ describe('VisionBoardService', () => {
         ]),
       );
 
-      const result = await service.findAll(USER) as any[];
+      const result = (await service.findAll(USER)) as any[];
 
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe('a');
@@ -185,7 +258,7 @@ describe('VisionBoardService', () => {
         ]),
       );
 
-      const result = await service.findAll(USER, true) as any[];
+      const result = (await service.findAll(USER, true)) as any[];
 
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe('b');
@@ -196,7 +269,7 @@ describe('VisionBoardService', () => {
         snap([{ id: 'legacy', data: { userId: USER, title: 'Old Item' } }]),
       );
 
-      const result = await service.findAll(USER) as any[];
+      const result = (await service.findAll(USER)) as any[];
 
       expect(result).toHaveLength(1);
     });
@@ -208,7 +281,7 @@ describe('VisionBoardService', () => {
     it('returns item when owner matches', async () => {
       mockFirestore.get.mockResolvedValue(docOf('item-1', mockItem));
 
-      const result = await service.findOne(USER, 'item-1') as any;
+      const result = (await service.findOne(USER, 'item-1')) as any;
 
       expect(result.id).toBe('item-1');
       expect(result.title).toBe('My Dream');
@@ -217,13 +290,19 @@ describe('VisionBoardService', () => {
     it('throws BadRequestException when item not found', async () => {
       mockFirestore.get.mockResolvedValue({ exists: false });
 
-      await expect(service.findOne(USER, 'ghost')).rejects.toThrow(BadRequestException);
+      await expect(service.findOne(USER, 'ghost')).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('throws ForbiddenException for wrong owner', async () => {
-      mockFirestore.get.mockResolvedValue(docOf('item-1', { ...mockItem, userId: 'other' }));
+      mockFirestore.get.mockResolvedValue(
+        docOf('item-1', { ...mockItem, userId: 'other' }),
+      );
 
-      await expect(service.findOne(USER, 'item-1')).rejects.toThrow(ForbiddenException);
+      await expect(service.findOne(USER, 'item-1')).rejects.toThrow(
+        ForbiddenException,
+      );
     });
   });
 
@@ -236,7 +315,9 @@ describe('VisionBoardService', () => {
         .mockResolvedValueOnce(docOf('item-1', mockItem))
         .mockResolvedValueOnce(docOf('item-1', updated));
 
-      const result = await service.update(USER, 'item-1', { title: 'Updated Dream' } as any) as any;
+      const result = (await service.update(USER, 'item-1', {
+        title: 'Updated Dream',
+      } as any)) as any;
 
       expect(mockFirestore.update).toHaveBeenCalled();
       expect(result.title).toBe('Updated Dream');
@@ -245,13 +326,19 @@ describe('VisionBoardService', () => {
     it('throws BadRequestException when item not found', async () => {
       mockFirestore.get.mockResolvedValue({ exists: false });
 
-      await expect(service.update(USER, 'ghost', {} as any)).rejects.toThrow(BadRequestException);
+      await expect(service.update(USER, 'ghost', {} as any)).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('throws ForbiddenException for wrong owner', async () => {
-      mockFirestore.get.mockResolvedValue(docOf('item-1', { ...mockItem, userId: 'other' }));
+      mockFirestore.get.mockResolvedValue(
+        docOf('item-1', { ...mockItem, userId: 'other' }),
+      );
 
-      await expect(service.update(USER, 'item-1', {} as any)).rejects.toThrow(ForbiddenException);
+      await expect(service.update(USER, 'item-1', {} as any)).rejects.toThrow(
+        ForbiddenException,
+      );
     });
   });
 
@@ -264,31 +351,45 @@ describe('VisionBoardService', () => {
 
       const result = await service.remove(USER, 'item-1');
 
-      expect(mockCloudinaryService.deleteImage).toHaveBeenCalledWith(mockItem.imageUrl);
+      expect(mockCloudinaryService.deleteImage).toHaveBeenCalledWith(
+        mockItem.imageUrl,
+      );
       expect(mockFirestore.delete).toHaveBeenCalled();
-      expect(result).toEqual({ message: 'Vision board item deleted successfully' });
+      expect(result).toEqual({
+        message: 'Vision board item deleted successfully',
+      });
     });
 
     it('still deletes item even if Cloudinary deletion fails', async () => {
       mockFirestore.get.mockResolvedValue(docOf('item-1', mockItem));
-      mockCloudinaryService.deleteImage.mockRejectedValue(new Error('cdn error'));
+      mockCloudinaryService.deleteImage.mockRejectedValue(
+        new Error('cdn error'),
+      );
 
       const result = await service.remove(USER, 'item-1');
 
       expect(mockFirestore.delete).toHaveBeenCalled();
-      expect(result).toEqual({ message: 'Vision board item deleted successfully' });
+      expect(result).toEqual({
+        message: 'Vision board item deleted successfully',
+      });
     });
 
     it('throws BadRequestException when item not found', async () => {
       mockFirestore.get.mockResolvedValue({ exists: false });
 
-      await expect(service.remove(USER, 'ghost')).rejects.toThrow(BadRequestException);
+      await expect(service.remove(USER, 'ghost')).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('throws ForbiddenException for wrong owner', async () => {
-      mockFirestore.get.mockResolvedValue(docOf('item-1', { ...mockItem, userId: 'other' }));
+      mockFirestore.get.mockResolvedValue(
+        docOf('item-1', { ...mockItem, userId: 'other' }),
+      );
 
-      await expect(service.remove(USER, 'item-1')).rejects.toThrow(ForbiddenException);
+      await expect(service.remove(USER, 'item-1')).rejects.toThrow(
+        ForbiddenException,
+      );
     });
   });
 
@@ -310,14 +411,18 @@ describe('VisionBoardService', () => {
     it('skips items that do not exist', async () => {
       mockFirestore.get.mockResolvedValue({ exists: false });
 
-      const result = await service.updateOrder(USER, [{ id: 'ghost', order: 0 }]);
+      const result = await service.updateOrder(USER, [
+        { id: 'ghost', order: 0 },
+      ]);
 
       expect(mockBatch.update).not.toHaveBeenCalled();
       expect(result).toEqual({ message: 'Order updated successfully' });
     });
 
     it('throws ForbiddenException if an item belongs to another user', async () => {
-      mockFirestore.get.mockResolvedValue(docOf('item-x', { ...mockItem, userId: 'other' }));
+      mockFirestore.get.mockResolvedValue(
+        docOf('item-x', { ...mockItem, userId: 'other' }),
+      );
 
       await expect(
         service.updateOrder(USER, [{ id: 'item-x', order: 0 }]),
@@ -331,10 +436,10 @@ describe('VisionBoardService', () => {
     it('archives an active item', async () => {
       const archivedItem = { ...mockItem, isActive: false };
       mockFirestore.get
-        .mockResolvedValueOnce(docOf('item-1', mockItem))       // findOne
-        .mockResolvedValueOnce(docOf('item-1', archivedItem));  // final get
+        .mockResolvedValueOnce(docOf('item-1', mockItem)) // findOne
+        .mockResolvedValueOnce(docOf('item-1', archivedItem)); // final get
 
-      const result = await service.toggleArchive(USER, 'item-1') as any;
+      const result = (await service.toggleArchive(USER, 'item-1')) as any;
 
       expect(mockFirestore.update).toHaveBeenCalledWith(
         expect.objectContaining({ isActive: false }),
@@ -349,7 +454,7 @@ describe('VisionBoardService', () => {
         .mockResolvedValueOnce(docOf('item-1', archivedItem))
         .mockResolvedValueOnce(docOf('item-1', restoredItem));
 
-      const result = await service.toggleArchive(USER, 'item-1') as any;
+      const result = (await service.toggleArchive(USER, 'item-1')) as any;
 
       expect(mockFirestore.update).toHaveBeenCalledWith(
         expect.objectContaining({ isActive: true }),
@@ -358,10 +463,16 @@ describe('VisionBoardService', () => {
     });
 
     it('treats legacy item with undefined isActive as active, archives it', async () => {
-      const legacyItem = { userId: USER, title: 'Legacy', imageUrl: 'https://res.cloudinary.com/x/y.jpg' };
+      const legacyItem = {
+        userId: USER,
+        title: 'Legacy',
+        imageUrl: 'https://res.cloudinary.com/x/y.jpg',
+      };
       mockFirestore.get
         .mockResolvedValueOnce(docOf('item-1', legacyItem))
-        .mockResolvedValueOnce(docOf('item-1', { ...legacyItem, isActive: false }));
+        .mockResolvedValueOnce(
+          docOf('item-1', { ...legacyItem, isActive: false }),
+        );
 
       await service.toggleArchive(USER, 'item-1');
 
