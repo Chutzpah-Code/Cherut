@@ -58,17 +58,35 @@ export default function ObjectivesPage() {
   const [drawerInitialKrId, setDrawerInitialKrId] = useState<string | undefined>(undefined);
   const [expandedObjectives, setExpandedObjectives] = useState<Set<string>>(new Set());
   const [viewFilter, setViewFilter] = useState<'all' | 'active' | 'archived'>('active');
-  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [descModal, setDescModal] = useState<Objective | null>(null);
 
-  // "Personal"/"Business"/"Unknown" are just convenience starting points —
-  // category is freeform text, so any value a user has already typed on an
-  // objective becomes a suggestion too (same reasoning as Finance's freeform
-  // categories: not a fixed enum, never translated).
-  const categories = useMemo(() => {
-    const used = (objectives ?? []).map((o) => o.category).filter((c): c is string => !!c);
-    return Array.from(new Set(['Personal', 'Business', 'Unknown', ...used]));
-  }, [objectives]);
+  // An objective with no category set is treated as "Unknown" everywhere
+  // (badge, filter) until the user explicitly picks something else — it's a
+  // display default, never written to Firestore.
+  const getEffectiveCategory = (objective: Objective) => objective.category || 'Unknown';
+
+  const explicitCategories = useMemo(
+    () => Array.from(new Set((objectives ?? []).map((o) => o.category).filter((c): c is string => !!c))),
+    [objectives],
+  );
+  const hasUncategorized = useMemo(() => (objectives ?? []).some((o) => !o.category), [objectives]);
+
+  // Suggestions offered when creating/editing an objective — real categories
+  // already in use, plus "Unknown" as a standing explicit choice (not a
+  // placeholder like "Personal"/"Business" would be).
+  const suggestedCategories = useMemo(
+    () => Array.from(new Set([...explicitCategories, 'Unknown'])),
+    [explicitCategories],
+  );
+
+  // Filter dropdown only lists categories that actually have objectives in
+  // them right now — "Unknown" included only if at least one objective is
+  // actually uncategorized.
+  const filterCategories = useMemo(
+    () => [...explicitCategories, ...(hasUncategorized ? ['Unknown'] : [])],
+    [explicitCategories, hasUncategorized],
+  );
 
   // Keeps the drawer reading live, cache-backed data (so KR/objective mutations
   // fired from inside it — and the board cards — stay in sync in real time)
@@ -241,7 +259,7 @@ export default function ObjectivesPage() {
           return true;
       }
     })();
-    const matchesCategory = !categoryFilter || objective.category === categoryFilter;
+    const matchesCategory = categoryFilter === 'all' || getEffectiveCategory(objective) === categoryFilter;
     return matchesArchiveStatus && matchesCategory;
   });
 
@@ -323,6 +341,7 @@ export default function ObjectivesPage() {
         </Box>
 
         <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+          <Group gap="sm" align="center" wrap="wrap">
           <Group
             gap={0}
             style={{
@@ -426,14 +445,31 @@ export default function ObjectivesPage() {
           </Group>
 
           <Select
-            placeholder={t('categoryFilterAll')}
-            data={categories}
+            data={[{ value: 'all', label: t('categoryFilterAll') }, ...filterCategories.map((c) => ({ value: c, label: c }))]}
             value={categoryFilter}
-            onChange={setCategoryFilter}
-            clearable
-            radius={8}
-            style={{ minWidth: 200 }}
+            onChange={(value) => setCategoryFilter(value || 'all')}
+            allowDeselect={false}
+            radius={40}
+            comboboxProps={{ width: 200, position: 'bottom-start' }}
+            styles={{
+              input: {
+                fontFamily: 'Inter, sans-serif',
+                fontSize: '14px',
+                fontWeight: 500,
+                height: '48px',
+                border: 'none',
+                minWidth: 160,
+                ...(categoryFilter !== 'all' ? {
+                  background: '#4686FE',
+                  color: 'white',
+                } : {
+                  background: '#EEEEEE',
+                  color: '#6D6D6D',
+                }),
+              },
+            }}
           />
+          </Group>
 
           <Text
             style={{
@@ -796,7 +832,7 @@ export default function ObjectivesPage() {
         onClose={() => setDrawerOpen(false)}
         objective={liveEditingObjective}
         lifeAreas={lifeAreas || []}
-        categories={categories}
+        categories={suggestedCategories}
         initialTab={drawerInitialTab}
         initialExpandedKrId={drawerInitialKrId}
         onCreated={handleObjectiveCreated}
