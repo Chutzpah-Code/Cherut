@@ -34,6 +34,7 @@ interface EditDrawerProps {
   onClose: () => void;
   objective: Objective | null;
   lifeAreas: LifeAreaOption[];
+  categories: string[];
   initialTab?: 'objective' | 'keyResults';
   initialExpandedKrId?: string;
   onCreated: (objective: Objective) => void;
@@ -46,6 +47,7 @@ export function EditDrawer({
   onClose,
   objective,
   lifeAreas,
+  categories,
   initialTab = 'objective',
   initialExpandedKrId,
   onCreated,
@@ -145,6 +147,7 @@ export function EditDrawer({
       const created = await createMutation.mutateAsync({
         title: formState.title.trim(),
         description: formState.description.trim() || undefined,
+        category: formState.category.trim() || undefined,
         lifeAreaId: formState.lifeAreaId,
         startDate: formState.startDate!.toISOString().split('T')[0],
         endDate: formState.endDate!.toISOString().split('T')[0],
@@ -231,6 +234,7 @@ export function EditDrawer({
             formState={formState}
             setField={setField}
             lifeAreas={lifeAreas}
+            categories={categories}
             objective={objective}
             keyResultsCount={keyResultsCount}
             showErrors={showErrors}

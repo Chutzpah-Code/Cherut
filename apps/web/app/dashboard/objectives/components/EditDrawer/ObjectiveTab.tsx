@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Stack, TextInput, Textarea, Select, Grid, Box, Text, Progress, UnstyledButton, Group } from '@mantine/core';
+import { Stack, TextInput, Textarea, Select, Autocomplete, Grid, Box, Text, Progress, UnstyledButton, Group } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { ChevronRight } from 'lucide-react';
 import { Objective } from '@/lib/api/services/objectives';
@@ -20,13 +20,14 @@ interface ObjectiveTabProps {
   formState: ObjectiveFormState;
   setField: <K extends keyof ObjectiveFormState>(key: K, value: ObjectiveFormState[K]) => void;
   lifeAreas: LifeAreaOption[];
+  categories: string[];
   objective: Objective | null;
   keyResultsCount: number;
   showErrors: boolean;
   onGoToKeyResults: () => void;
 }
 
-export function ObjectiveTab({ formState, setField, lifeAreas, objective, keyResultsCount, showErrors, onGoToKeyResults }: ObjectiveTabProps) {
+export function ObjectiveTab({ formState, setField, lifeAreas, categories, objective, keyResultsCount, showErrors, onGoToKeyResults }: ObjectiveTabProps) {
   const t = useTranslations('objectives');
   const tPresets = useTranslations('lifeAreas.presets');
 
@@ -61,6 +62,16 @@ export function ObjectiveTab({ formState, setField, lifeAreas, objective, keyRes
         value={formState.lifeAreaId || null}
         onChange={(value) => setField('lifeAreaId', value || '')}
         error={showErrors && !formState.lifeAreaId ? t('fieldRequired') : undefined}
+        radius={8}
+      />
+
+      <Autocomplete
+        label={t('categoryLabel')}
+        placeholder={t('categoryPlaceholder')}
+        description={t('categoryHint')}
+        data={categories}
+        value={formState.category}
+        onChange={(value) => setField('category', value)}
         radius={8}
       />
 

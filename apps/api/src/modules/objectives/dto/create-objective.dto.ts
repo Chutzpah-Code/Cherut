@@ -31,6 +31,13 @@ export class CreateObjectiveDto {
   @IsOptional()
   description?: string;
 
+  // Freeform, user-typed label for the nature of the objective (e.g.
+  // "Personal", "Business", a specific project name, or "Unknown") — not a
+  // fixed enum, used purely for grouping/filtering on the objectives list.
+  @IsString()
+  @IsOptional()
+  category?: string;
+
   @IsString()
   @IsNotEmpty()
   lifeAreaId: string;

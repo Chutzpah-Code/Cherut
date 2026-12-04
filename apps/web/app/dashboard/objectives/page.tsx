@@ -21,6 +21,7 @@ import {
   Paper,
   Box,
   Menu,
+  Select,
 } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
@@ -57,7 +58,17 @@ export default function ObjectivesPage() {
   const [drawerInitialKrId, setDrawerInitialKrId] = useState<string | undefined>(undefined);
   const [expandedObjectives, setExpandedObjectives] = useState<Set<string>>(new Set());
   const [viewFilter, setViewFilter] = useState<'all' | 'active' | 'archived'>('active');
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [descModal, setDescModal] = useState<Objective | null>(null);
+
+  // "Personal"/"Business"/"Unknown" are just convenience starting points —
+  // category is freeform text, so any value a user has already typed on an
+  // objective becomes a suggestion too (same reasoning as Finance's freeform
+  // categories: not a fixed enum, never translated).
+  const categories = useMemo(() => {
+    const used = (objectives ?? []).map((o) => o.category).filter((c): c is string => !!c);
+    return Array.from(new Set(['Personal', 'Business', 'Unknown', ...used]));
+  }, [objectives]);
 
   // Keeps the drawer reading live, cache-backed data (so KR/objective mutations
   // fired from inside it — and the board cards — stay in sync in real time)
@@ -217,17 +228,21 @@ export default function ObjectivesPage() {
     setEditingObjective(objective);
   };
 
-  // Filter objectives based on archive status
+  // Filter objectives based on archive status and category
   const filteredObjectives = objectives?.filter(objective => {
-    switch (viewFilter) {
-      case 'active':
-        return !objective.isArchived;
-      case 'archived':
-        return objective.isArchived;
-      case 'all':
-      default:
-        return true;
-    }
+    const matchesArchiveStatus = (() => {
+      switch (viewFilter) {
+        case 'active':
+          return !objective.isArchived;
+        case 'archived':
+          return objective.isArchived;
+        case 'all':
+        default:
+          return true;
+      }
+    })();
+    const matchesCategory = !categoryFilter || objective.category === categoryFilter;
+    return matchesArchiveStatus && matchesCategory;
   });
 
   if (isLoading) {
@@ -409,6 +424,17 @@ export default function ObjectivesPage() {
               {t('all')}
             </Button>
           </Group>
+
+          <Select
+            placeholder={t('categoryFilterAll')}
+            data={categories}
+            value={categoryFilter}
+            onChange={setCategoryFilter}
+            clearable
+            radius={8}
+            style={{ minWidth: 200 }}
+          />
+
           <Text
             style={{
               fontFamily: 'Inter, sans-serif',
@@ -552,6 +578,11 @@ export default function ObjectivesPage() {
                         {objective.isArchived && (
                           <Badge color="gray" variant="outline" size="sm">
                             {t('archived')}
+                          </Badge>
+                        )}
+                        {objective.category && (
+                          <Badge color="grape" variant="light" size="sm">
+                            {objective.category}
                           </Badge>
                         )}
                       </Group>
@@ -765,6 +796,7 @@ export default function ObjectivesPage() {
         onClose={() => setDrawerOpen(false)}
         objective={liveEditingObjective}
         lifeAreas={lifeAreas || []}
+        categories={categories}
         initialTab={drawerInitialTab}
         initialExpandedKrId={drawerInitialKrId}
         onCreated={handleObjectiveCreated}

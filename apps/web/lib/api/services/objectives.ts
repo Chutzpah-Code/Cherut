@@ -22,6 +22,7 @@ export interface Objective {
   lifeAreaId: string;
   title: string;
   description?: string;
+  category?: string;
   startDate: string;
   endDate: string;
   status: 'active' | 'completed' | 'cancelled';
@@ -46,6 +47,7 @@ export interface CreateObjectiveDto {
   lifeAreaId: string;
   title: string;
   description?: string;
+  category?: string;
   startDate: string;
   endDate: string;
   keyResults?: CreateKeyResultDto[];
@@ -64,6 +66,7 @@ export interface UpdateObjectiveDto {
   lifeAreaId?: string;
   title?: string;
   description?: string;
+  category?: string;
   startDate?: string;
   endDate?: string;
   status?: 'active' | 'completed' | 'cancelled';

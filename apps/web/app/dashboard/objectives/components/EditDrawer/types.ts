@@ -3,6 +3,7 @@ import { Objective, KeyResult, UpdateObjectiveDto } from '@/lib/api/services/obj
 export interface ObjectiveFormState {
   title: string;
   description: string;
+  category: string;
   lifeAreaId: string;
   startDate: Date | null;
   endDate: Date | null;
@@ -13,6 +14,7 @@ export function toObjectiveFormState(objective: Objective | null): ObjectiveForm
     return {
       title: '',
       description: '',
+      category: '',
       lifeAreaId: '',
       startDate: new Date(),
       endDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
@@ -25,6 +27,7 @@ export function toObjectiveFormState(objective: Objective | null): ObjectiveForm
   return {
     title: objective.title,
     description: objective.description || '',
+    category: objective.category || '',
     lifeAreaId: objective.lifeAreaId,
     startDate: objective.startDate ? parseDate(objective.startDate) : new Date(),
     endDate: objective.endDate ? parseDate(objective.endDate) : new Date(),
@@ -35,6 +38,7 @@ export function toObjectiveDto(formState: ObjectiveFormState): UpdateObjectiveDt
   return {
     title: formState.title,
     description: formState.description.trim() || undefined,
+    category: formState.category.trim() || undefined,
     lifeAreaId: formState.lifeAreaId || undefined,
     startDate: formState.startDate ? formState.startDate.toISOString().split('T')[0] : undefined,
     endDate: formState.endDate ? formState.endDate.toISOString().split('T')[0] : undefined,
