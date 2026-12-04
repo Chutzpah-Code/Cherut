@@ -617,9 +617,22 @@ export default function ObjectivesPage() {
                           </Badge>
                         )}
                         {objective.category && (
-                          <Badge color="grape" variant="light" size="sm">
+                          <Box
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              padding: '3px 8px',
+                              border: '1px solid #000000',
+                              borderRadius: 4,
+                              fontFamily: 'Inter, sans-serif',
+                              fontSize: '11px',
+                              fontWeight: 500,
+                              color: '#000000',
+                              lineHeight: 1.2,
+                            }}
+                          >
                             {objective.category}
-                          </Badge>
+                          </Box>
                         )}
                       </Group>
                       {objective.description && (
