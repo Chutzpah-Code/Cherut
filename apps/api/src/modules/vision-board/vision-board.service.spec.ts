@@ -14,6 +14,7 @@ describe('VisionBoardService', () => {
   let service: VisionBoardService;
 
   const mockBatch = {
+    set: jest.fn(),
     update: jest.fn(),
     commit: jest.fn(),
   };
@@ -479,6 +480,101 @@ describe('VisionBoardService', () => {
       expect(mockFirestore.update).toHaveBeenCalledWith(
         expect.objectContaining({ isActive: false }),
       );
+    });
+  });
+
+  describe('logPracticeSession', () => {
+    it('always appends a new log, even for the same item on the same day', async () => {
+      await service.logPracticeSession(
+        USER,
+        [{ itemId: 'item-1', date: '2026-01-01' }],
+        'calm',
+        5,
+        5,
+      );
+      await service.logPracticeSession(
+        USER,
+        [{ itemId: 'item-1', date: '2026-01-01' }],
+        'focused',
+        7,
+        8,
+      );
+
+      // One new log doc per call (plus one session-state upsert per call)
+      // — never an update to an existing log (that upsert-by-date behavior
+      // was the bug: a second same-day session silently overwrote the
+      // first instead of counting too).
+      expect(mockFirestore.get).not.toHaveBeenCalled();
+
+      const logCalls = mockBatch.set.mock.calls
+        .map(([, data]) => data)
+        .filter((data: any) => 'itemId' in data);
+      expect(logCalls).toHaveLength(2);
+      expect(logCalls[0]).toEqual(
+        expect.objectContaining({
+          itemId: 'item-1',
+          date: '2026-01-01',
+          feeling: 'calm',
+        }),
+      );
+      expect(logCalls[1]).toEqual(
+        expect.objectContaining({
+          itemId: 'item-1',
+          date: '2026-01-01',
+          feeling: 'focused',
+        }),
+      );
+    });
+
+    it("also updates the item's current state for every entry", async () => {
+      await service.logPracticeSession(
+        USER,
+        [{ itemId: 'item-1', date: '2026-01-01' }],
+        'calm',
+        6,
+        9,
+      );
+
+      expect(mockBatch.update).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          currentEmotion: 'calm',
+          currentEnergy: 6,
+          currentConfidence: 9,
+        }),
+      );
+      expect(mockBatch.commit).toHaveBeenCalled();
+    });
+  });
+
+  describe('getPracticeSummary', () => {
+    const today = new Date().toISOString().split('T')[0];
+    const yesterday = new Date(Date.now() - 86400000)
+      .toISOString()
+      .split('T')[0];
+
+    it('counts multiple sessions logged today for the same item', async () => {
+      mockFirestore.get.mockResolvedValue(
+        snap([
+          { id: 'log-1', data: { itemId: 'item-1', date: today } },
+          { id: 'log-2', data: { itemId: 'item-1', date: today } },
+          { id: 'log-3', data: { itemId: 'item-1', date: yesterday } },
+        ]),
+      );
+
+      const summary = await service.getPracticeSummary(USER);
+
+      expect(summary['item-1'].todayCount).toBe(2);
+      expect(summary['item-1'].totalCount).toBe(3);
+      expect(summary['item-1'].lastPracticedAt).toBe(today);
+    });
+
+    it('returns an empty summary when there are no logs', async () => {
+      mockFirestore.get.mockResolvedValue(snap([]));
+
+      const summary = await service.getPracticeSummary(USER);
+
+      expect(summary).toEqual({});
     });
   });
 });

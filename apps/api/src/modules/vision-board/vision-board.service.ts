@@ -216,6 +216,8 @@ export class VisionBoardService {
     if (dto.plannedPracticeDurationMinutes !== undefined)
       itemData.plannedPracticeDurationMinutes =
         dto.plannedPracticeDurationMinutes;
+    if (dto.dailyPracticeTarget !== undefined)
+      itemData.dailyPracticeTarget = dto.dailyPracticeTarget;
     if (dto.currentEmotion !== undefined)
       itemData.currentEmotion = dto.currentEmotion;
     if (dto.currentEnergy !== undefined)
@@ -375,6 +377,8 @@ export class VisionBoardService {
       if (dto.plannedPracticeDurationMinutes !== undefined)
         updateData.plannedPracticeDurationMinutes =
           dto.plannedPracticeDurationMinutes;
+      if (dto.dailyPracticeTarget !== undefined)
+        updateData.dailyPracticeTarget = dto.dailyPracticeTarget;
       if (dto.currentEmotion !== undefined)
         updateData.currentEmotion = dto.currentEmotion;
       if (dto.currentEnergy !== undefined)
@@ -586,31 +590,22 @@ export class VisionBoardService {
     const now = admin.firestore.FieldValue.serverTimestamp();
 
     for (const entry of entries) {
-      // Upsert do log por userId+itemId+date (uma prática por dia por meta)
-      const existing = await db
-        .collection(this.LOGS_COLLECTION)
-        .where('userId', '==', userId)
-        .where('itemId', '==', entry.itemId)
-        .where('date', '==', entry.date)
-        .limit(1)
-        .get();
-
-      const logData = {
+      // Always append a new log — one per completed session, not one per
+      // day. Re-visualizing the same goal later the same day must still
+      // count (that's the whole point of a daily practice target); an
+      // upsert keyed on date silently overwrote that day's single log
+      // instead, so repeat sessions never incremented anything.
+      const newLogRef = db.collection(this.LOGS_COLLECTION).doc();
+      batch.set(newLogRef, {
         userId,
         itemId: entry.itemId,
         date: entry.date,
         feeling,
         energy,
         confidence,
+        createdAt: now,
         updatedAt: now,
-      };
-
-      if (!existing.empty) {
-        batch.update(existing.docs[0].ref, logData);
-      } else {
-        const newLogRef = db.collection(this.LOGS_COLLECTION).doc();
-        batch.set(newLogRef, { ...logData, createdAt: now });
-      }
+      });
 
       const itemRef = db.collection(this.COLLECTION_NAME).doc(entry.itemId);
       batch.update(itemRef, {
@@ -671,9 +666,10 @@ export class VisionBoardService {
   }
 
   /**
-   * Resumo de prática por meta (histórico de 7 dias + contagem vitalícia +
-   * última prática), para os quadradinhos do card — UMA query para todos os
-   * logs do usuário, agrupada em memória por itemId (evita N+1 por card).
+   * Resumo de prática por meta (progresso de hoje contra a meta diária +
+   * contagem vitalícia + última prática), para os quadradinhos do card —
+   * UMA query para todos os logs do usuário, agrupada em memória por itemId
+   * (evita N+1 por card).
    */
   async getPracticeSummary(userId: string) {
     const db = this.firebaseService.getFirestore();
@@ -682,7 +678,7 @@ export class VisionBoardService {
       .where('userId', '==', userId)
       .get();
 
-    const logsByItem = new Map<string, string[]>(); // itemId -> dates[]
+    const logsByItem = new Map<string, string[]>(); // itemId -> dates[] (one entry per session)
     snapshot.docs.forEach((doc) => {
       const data = doc.data() as any;
       const dates = logsByItem.get(data.itemId) ?? [];
@@ -690,26 +686,20 @@ export class VisionBoardService {
       logsByItem.set(data.itemId, dates);
     });
 
-    const last7Dates: string[] = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      last7Dates.push(d.toISOString().split('T')[0]);
-    }
+    const today = new Date().toISOString().split('T')[0];
 
     const summary: Record<
       string,
       {
-        last7Days: boolean[];
+        todayCount: number;
         totalCount: number;
         lastPracticedAt: string | null;
       }
     > = {};
 
     logsByItem.forEach((dates, itemId) => {
-      const dateSet = new Set(dates);
       summary[itemId] = {
-        last7Days: last7Dates.map((d) => dateSet.has(d)),
+        todayCount: dates.filter((d) => d === today).length,
         totalCount: dates.length,
         lastPracticedAt: dates.sort().at(-1) ?? null,
       };

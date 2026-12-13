@@ -1347,6 +1347,8 @@
       "duration5min": "5 min",
       "duration10min": "10 min",
       "duration15min": "15 min",
+      "dailyPracticeTarget": "Meta diária de visualização",
+      "dailyPracticeTargetHint": "Quantas vezes por dia você quer visualizar essa meta. Os quadradinhos do card mostram o progresso de hoje e reiniciam todo dia.",
       "stateDivider": "Estado",
       "currentEmotion": "Como estou me sentindo agora?",
       "currentEmotionPlaceholder": "Selecione um sentimento",
@@ -1461,7 +1463,8 @@
       "playAudio": "Tocar",
       "pauseAudio": "Pausar",
       "muteAudio": "Silenciar",
-      "unmuteAudio": "Ativar som"
+      "unmuteAudio": "Ativar som",
+      "tapToEnableSound": "Toque para ativar o som"
     },
     "practiceHistory": {
       "noPracticeYet": "Nenhuma prática ainda",

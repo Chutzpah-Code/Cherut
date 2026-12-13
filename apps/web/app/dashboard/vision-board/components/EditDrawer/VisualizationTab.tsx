@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Stack, Box, Text, Select, SegmentedControl, Divider, Textarea, Progress } from '@mantine/core';
+import { Stack, Box, Text, Select, SegmentedControl, Divider, Textarea, Progress, NumberInput } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { useObjectives } from '@/hooks/useObjectives';
 import { countFilledVisualizationFields, VISUALIZATION_PROGRESS_TOTAL } from '@/lib/vision-board/visualization-fields';
@@ -59,6 +59,16 @@ export function VisualizationTab({ formState, setField }: VisualizationTabProps)
           radius={8}
         />
       </Box>
+
+      <NumberInput
+        label={t('dailyPracticeTarget')}
+        description={t('dailyPracticeTargetHint')}
+        value={formState.dailyPracticeTarget}
+        onChange={(value) => setField('dailyPracticeTarget', typeof value === 'number' ? value : 1)}
+        min={1}
+        max={10}
+        radius={8}
+      />
 
       <AudioPicker formState={formState} setField={setField} />
 

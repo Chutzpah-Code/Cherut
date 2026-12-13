@@ -203,14 +203,14 @@ export function VisionBoardCard({
         <Box style={{ flex: 1 }} />
 
         <Group gap={4} mt="sm" mb={4}>
-          {Array.from({ length: 7 }, (_, i) => (
+          {Array.from({ length: item.dailyPracticeTarget ?? 1 }, (_, i) => (
             <Box
               key={i}
               style={{
                 width: 14,
                 height: 14,
                 borderRadius: 3,
-                background: practiceSummary?.last7Days?.[i] ? '#4686FE' : '#E5E7EB',
+                background: i < (practiceSummary?.todayCount ?? 0) ? '#4686FE' : '#E5E7EB',
               }}
             />
           ))}

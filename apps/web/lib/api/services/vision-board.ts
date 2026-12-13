@@ -7,6 +7,7 @@ import { apiClient } from '../client';
 interface VisualizationPracticeFields {
   objectiveId?: string;
   plannedPracticeDurationMinutes?: 5 | 10 | 15;
+  dailyPracticeTarget?: number;
   currentEmotion?: string;
   currentEnergy?: number;
   currentConfidence?: number;
@@ -26,7 +27,7 @@ interface VisualizationPracticeFields {
 }
 
 export interface PracticeSummaryEntry {
-  last7Days: boolean[];
+  todayCount: number;
   totalCount: number;
   lastPracticedAt: string | null;
 }

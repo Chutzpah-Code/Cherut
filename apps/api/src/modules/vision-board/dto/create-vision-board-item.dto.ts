@@ -1,4 +1,15 @@
-import { IsString, IsNotEmpty, IsOptional, MaxLength, IsDateString, IsBoolean, IsIn, IsInt, Min, Max } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  MaxLength,
+  IsDateString,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  Min,
+  Max,
+} from 'class-validator';
 
 export class CreateVisionBoardItemDto {
   @IsString()
@@ -54,6 +65,15 @@ export class CreateVisionBoardItemDto {
   @IsIn([5, 10, 15])
   @IsOptional()
   plannedPracticeDurationMinutes?: number;
+
+  // How many times per day the user wants to visualize this goal — drives
+  // the card's daily-progress squares (resets every day, since it's always
+  // computed from today's practice logs, not stored as a running count).
+  @IsInt()
+  @Min(1)
+  @Max(10)
+  @IsOptional()
+  dailyPracticeTarget?: number;
 
   // Current state
   @IsString()

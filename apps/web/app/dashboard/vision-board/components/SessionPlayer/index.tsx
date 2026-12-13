@@ -64,6 +64,7 @@ export function SessionPlayer({ opened, onClose, items }: SessionPlayerProps) {
   const loadedUrlRef = useRef<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [audioBlocked, setAudioBlocked] = useState(false);
 
   useEffect(() => {
     if (!opened) return;
@@ -88,34 +89,55 @@ export function SessionPlayer({ opened, onClose, items }: SessionPlayerProps) {
   const currentItem = items[goalIndex];
   const currentAudio = useMemo(() => resolveAudio(currentItem), [currentItem]);
 
-  // Swap/fade audio whenever the active goal's track changes.
-  useEffect(() => {
-    if (!opened || phase === 'checkin') return;
+  const getAudioElement = () => {
     if (!audioRef.current) {
       audioRef.current = new Audio();
       audioRef.current.loop = true;
       audioRef.current.volume = 0;
     }
-    const audio = audioRef.current;
+    return audioRef.current;
+  };
 
-    if (!currentAudio) {
+  // Loads and starts the track for `item`, if any. Browsers only allow
+  // audio to start playing with sound when play() is called synchronously
+  // inside a user-gesture handler (a click) — deferring this into a
+  // useEffect that merely reacts to a later state change loses that
+  // guarantee in stricter browsers (Safari especially), and the previous
+  // code swallowed the rejection silently, so it looked like the audio
+  // "just didn't play". This is called directly from the click handlers
+  // below, not only from the effect further down.
+  const primeAudioFor = (item: VisionBoardItem | undefined) => {
+    const audio = getAudioElement();
+    const resolved = resolveAudio(item);
+
+    if (!resolved) {
       loadedUrlRef.current = null;
       fadeVolume(audio, 0, 400, () => audio.pause());
       setIsPlaying(false);
       return;
     }
 
-    if (loadedUrlRef.current !== currentAudio.url) {
-      loadedUrlRef.current = currentAudio.url;
-      fadeVolume(audio, 0, 250, () => {
-        audio.src = currentAudio.url;
-        audio.muted = isMuted;
-        audio.play().then(() => {
-          setIsPlaying(true);
-          fadeVolume(audio, 0.7, 500);
-        }).catch(() => {});
+    if (loadedUrlRef.current === resolved.url) return;
+    loadedUrlRef.current = resolved.url;
+    fadeVolume(audio, 0, 250, () => {
+      audio.src = resolved.url;
+      audio.muted = isMuted;
+      audio.play().then(() => {
+        setIsPlaying(true);
+        setAudioBlocked(false);
+        fadeVolume(audio, 0.7, 500);
+      }).catch(() => {
+        setAudioBlocked(true);
       });
-    }
+    });
+  };
+
+  // Reactive fallback (e.g. resuming after the tab was backgrounded) —
+  // primeAudioFor's own loadedUrlRef check makes calling it twice for the
+  // same track a no-op, so this doesn't double-trigger playback.
+  useEffect(() => {
+    if (!opened || phase === 'checkin') return;
+    primeAudioFor(currentItem);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened, phase, currentAudio?.url]);
 
@@ -136,6 +158,7 @@ export function SessionPlayer({ opened, onClose, items }: SessionPlayerProps) {
   };
 
   const handleBeginSession = () => {
+    primeAudioFor(items[0]);
     setPhase('steps');
     setGoalIndex(0);
     setStepIndex(0);
@@ -162,6 +185,7 @@ export function SessionPlayer({ opened, onClose, items }: SessionPlayerProps) {
       return;
     }
     if (goalIndex < items.length - 1) {
+      primeAudioFor(items[goalIndex + 1]);
       setGoalIndex((i) => i + 1);
       setStepIndex(0);
       return;
@@ -189,7 +213,10 @@ export function SessionPlayer({ opened, onClose, items }: SessionPlayerProps) {
       audio.pause();
       setIsPlaying(false);
     } else {
-      audio.play().then(() => setIsPlaying(true)).catch(() => {});
+      audio.play().then(() => {
+        setIsPlaying(true);
+        setAudioBlocked(false);
+      }).catch(() => setAudioBlocked(true));
     }
   };
 
@@ -221,7 +248,18 @@ export function SessionPlayer({ opened, onClose, items }: SessionPlayerProps) {
     >
       {phase !== 'checkin' && phase !== 'final' && (
         <Box style={{ position: 'fixed', top: 16, left: 16, zIndex: 2, display: 'flex', alignItems: 'center', gap: 8 }}>
-          {currentAudio && (
+          {currentAudio && audioBlocked && (
+            <Button
+              size="xs"
+              radius={999}
+              leftSection={<Play size={14} />}
+              onClick={() => primeAudioFor(currentItem)}
+              style={{ backgroundColor: 'rgba(255,255,255,0.16)', color: '#fff', fontFamily: 'Inter, sans-serif', fontWeight: 600 }}
+            >
+              {t('tapToEnableSound')}
+            </Button>
+          )}
+          {currentAudio && !audioBlocked && (
             <>
               <ActionIcon variant="subtle" size={36} radius="xl" onClick={togglePlayPause} style={{ color: '#fff', backgroundColor: 'rgba(255,255,255,0.12)' }} aria-label={isPlaying ? t('pauseAudio') : t('playAudio')}>
                 {isPlaying ? <Pause size={16} /> : <Play size={16} />}

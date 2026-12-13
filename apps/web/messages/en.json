@@ -1347,6 +1347,8 @@
       "duration5min": "5 min",
       "duration10min": "10 min",
       "duration15min": "15 min",
+      "dailyPracticeTarget": "Daily visualization goal",
+      "dailyPracticeTargetHint": "How many times a day you want to visualize this goal. The card's squares track today's progress and reset every day.",
       "stateDivider": "State",
       "currentEmotion": "How are you feeling right now?",
       "currentEmotionPlaceholder": "Select a feeling",
@@ -1461,7 +1463,8 @@
       "playAudio": "Play",
       "pauseAudio": "Pause",
       "muteAudio": "Mute",
-      "unmuteAudio": "Unmute"
+      "unmuteAudio": "Unmute",
+      "tapToEnableSound": "Tap to enable sound"
     },
     "practiceHistory": {
       "noPracticeYet": "No practice yet",

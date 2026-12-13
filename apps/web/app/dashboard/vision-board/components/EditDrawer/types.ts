@@ -9,6 +9,7 @@ export interface EditDrawerFormState {
   imageUrl: string;
   objectiveId: string | undefined;
   plannedPracticeDurationMinutes: 5 | 10 | 15;
+  dailyPracticeTarget: number;
   currentEmotion: string | undefined;
   currentEnergy: number;
   currentConfidence: number;
@@ -38,6 +39,7 @@ export function toFormState(item: VisionBoardItem | null): EditDrawerFormState {
       imageUrl: '',
       objectiveId: undefined,
       plannedPracticeDurationMinutes: 10,
+      dailyPracticeTarget: 1,
       currentEmotion: undefined,
       currentEnergy: 5,
       currentConfidence: 5,
@@ -65,6 +67,7 @@ export function toFormState(item: VisionBoardItem | null): EditDrawerFormState {
     imageUrl: item.imageUrl,
     objectiveId: item.objectiveId,
     plannedPracticeDurationMinutes: item.plannedPracticeDurationMinutes ?? 10,
+    dailyPracticeTarget: item.dailyPracticeTarget ?? 1,
     currentEmotion: item.currentEmotion,
     currentEnergy: item.currentEnergy ?? 5,
     currentConfidence: item.currentConfidence ?? 5,
@@ -87,23 +90,27 @@ export function toFormState(item: VisionBoardItem | null): EditDrawerFormState {
 export function toDto(formState: EditDrawerFormState): UpdateVisionBoardItemDto {
   return {
     title: formState.title,
-    description: formState.description.trim() || undefined,
-    fullDescription: formState.fullDescription.trim() || undefined,
+    // Trimmed but never collapsed to undefined — an omitted field is left
+    // untouched by the backend's partial update, so clearing a field to
+    // empty must send an explicit '' or the old value silently survives.
+    description: formState.description.trim(),
+    fullDescription: formState.fullDescription.trim(),
     dueDate: formState.dueDateValue ? formState.dueDateValue.toISOString().split('T')[0] : undefined,
     imageUrl: formState.imageUrl || undefined,
     completed: formState.completed,
     objectiveId: formState.objectiveId || undefined,
     plannedPracticeDurationMinutes: formState.plannedPracticeDurationMinutes,
+    dailyPracticeTarget: formState.dailyPracticeTarget,
     currentEmotion: formState.currentEmotion || undefined,
     currentEnergy: formState.currentEnergy,
     currentConfidence: formState.currentConfidence,
-    desiredState: formState.desiredState.trim() || undefined,
-    empoweringBelief: formState.empoweringBelief.trim() || undefined,
-    outcomeVisualizationText: formState.outcomeVisualizationText.trim() || undefined,
-    processVisualizationText: formState.processVisualizationText.trim() || undefined,
-    likelyObstacle: formState.likelyObstacle.trim() || undefined,
-    obstacleResponse: formState.obstacleResponse.trim() || undefined,
-    nextAction: formState.nextAction.trim() || undefined,
+    desiredState: formState.desiredState.trim(),
+    empoweringBelief: formState.empoweringBelief.trim(),
+    outcomeVisualizationText: formState.outcomeVisualizationText.trim(),
+    processVisualizationText: formState.processVisualizationText.trim(),
+    likelyObstacle: formState.likelyObstacle.trim(),
+    obstacleResponse: formState.obstacleResponse.trim(),
+    nextAction: formState.nextAction.trim(),
     nextActionDueDate: formState.nextActionDueDateValue
       ? formState.nextActionDueDateValue.toISOString().split('T')[0]
       : undefined,
@@ -118,23 +125,24 @@ export function toDto(formState: EditDrawerFormState): UpdateVisionBoardItemDto 
 export function toCreateDto(formState: EditDrawerFormState): CreateVisionBoardItemDto {
   return {
     title: formState.title.trim(),
-    description: formState.description.trim() || undefined,
-    fullDescription: formState.fullDescription.trim() || undefined,
+    description: formState.description.trim(),
+    fullDescription: formState.fullDescription.trim(),
     dueDate: formState.dueDateValue ? formState.dueDateValue.toISOString().split('T')[0] : undefined,
     imageUrl: formState.imageUrl,
     completed: formState.completed,
     objectiveId: formState.objectiveId || undefined,
     plannedPracticeDurationMinutes: formState.plannedPracticeDurationMinutes,
+    dailyPracticeTarget: formState.dailyPracticeTarget,
     currentEmotion: formState.currentEmotion || undefined,
     currentEnergy: formState.currentEnergy,
     currentConfidence: formState.currentConfidence,
-    desiredState: formState.desiredState.trim() || undefined,
-    empoweringBelief: formState.empoweringBelief.trim() || undefined,
-    outcomeVisualizationText: formState.outcomeVisualizationText.trim() || undefined,
-    processVisualizationText: formState.processVisualizationText.trim() || undefined,
-    likelyObstacle: formState.likelyObstacle.trim() || undefined,
-    obstacleResponse: formState.obstacleResponse.trim() || undefined,
-    nextAction: formState.nextAction.trim() || undefined,
+    desiredState: formState.desiredState.trim(),
+    empoweringBelief: formState.empoweringBelief.trim(),
+    outcomeVisualizationText: formState.outcomeVisualizationText.trim(),
+    processVisualizationText: formState.processVisualizationText.trim(),
+    likelyObstacle: formState.likelyObstacle.trim(),
+    obstacleResponse: formState.obstacleResponse.trim(),
+    nextAction: formState.nextAction.trim(),
     nextActionDueDate: formState.nextActionDueDateValue
       ? formState.nextActionDueDateValue.toISOString().split('T')[0]
       : undefined,

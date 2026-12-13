@@ -1,4 +1,14 @@
-import { IsString, IsOptional, MaxLength, IsDateString, IsBoolean, IsIn, IsInt, Min, Max } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  MaxLength,
+  IsDateString,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  Min,
+  Max,
+} from 'class-validator';
 
 export class UpdateVisionBoardItemDto {
   @IsString()
@@ -44,6 +54,12 @@ export class UpdateVisionBoardItemDto {
   @IsIn([5, 10, 15])
   @IsOptional()
   plannedPracticeDurationMinutes?: number;
+
+  @IsInt()
+  @Min(1)
+  @Max(10)
+  @IsOptional()
+  dailyPracticeTarget?: number;
 
   @IsString()
   @IsOptional()
