@@ -4,15 +4,10 @@ import { useTranslations } from 'next-intl';
 import { Stack, Box, Text, Select, SegmentedControl, Divider, Textarea, Progress, NumberInput } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { useObjectives } from '@/hooks/useObjectives';
-import { countFilledVisualizationFields, VISUALIZATION_PROGRESS_TOTAL } from '@/lib/vision-board/visualization-fields';
+import { countFilledVisualizationFields, VISUALIZATION_PROGRESS_TOTAL, EDIT_DRAWER_FEELING_OPTIONS } from '@/lib/vision-board/visualization-fields';
 import { TappableScale } from '@/components/ui/TappableScale';
 import { AudioPicker } from './AudioPicker';
 import { EditDrawerFormState, SetField } from './types';
-
-const FEELING_OPTIONS = [
-  'calm', 'confidence', 'courage', 'clarity', 'gratitude',
-  'motivation', 'security', 'freedom', 'focus', 'joy',
-] as const;
 
 interface VisualizationTabProps {
   formState: EditDrawerFormState;
@@ -79,7 +74,7 @@ export function VisualizationTab({ formState, setField }: VisualizationTabProps)
         placeholder={t('currentEmotionPlaceholder')}
         value={formState.currentEmotion ?? null}
         onChange={(value) => setField('currentEmotion', value || undefined)}
-        data={FEELING_OPTIONS.map((f) => ({ value: f, label: tFeelings(f) }))}
+        data={EDIT_DRAWER_FEELING_OPTIONS.map((f) => ({ value: f, label: tFeelings(f) }))}
         clearable
         radius={8}
       />

@@ -7,6 +7,7 @@ import { X, Play, Pause } from 'lucide-react';
 import { VisionBoardItem } from '@/lib/api/services/vision-board';
 import { useSessionState, useLogPracticeSession } from '@/hooks/useVisionBoard';
 import { SYSTEM_TRACKS } from '@/lib/vision-board/system-tracks';
+import { EDIT_DRAWER_FEELING_OPTIONS } from '@/lib/vision-board/visualization-fields';
 import { VisualizationSteps, VisualizationStep } from './VisualizationSteps';
 import { CheckInStep } from './CheckInStep';
 
@@ -317,7 +318,11 @@ export function SessionPlayer({ opened, onClose, items }: SessionPlayerProps) {
             step={STEPS[stepIndex]}
             imageUrl={currentItem.imageUrl}
             title={currentItem.title}
-            currentEmotion={currentItem.currentEmotion ? tFeelings(currentItem.currentEmotion) : undefined}
+            currentEmotion={
+              currentItem.currentEmotion && (EDIT_DRAWER_FEELING_OPTIONS as readonly string[]).includes(currentItem.currentEmotion)
+                ? tFeelings(currentItem.currentEmotion)
+                : undefined
+            }
             currentEnergy={currentItem.currentEnergy ?? 5}
             currentConfidence={currentItem.currentConfidence ?? 5}
             desiredState={currentItem.desiredState || ''}

@@ -1427,9 +1427,9 @@
         "calm": "Calm",
         "focused": "Focused",
         "excited": "Excited",
-        "anxious": "Anxious",
-        "tired": "Tired",
-        "scattered": "Scattered"
+        "grateful": "Grateful",
+        "hopeful": "Hopeful",
+        "energized": "Energized"
       },
       "energyLabel": "Energy",
       "confidenceLabel": "Confidence",

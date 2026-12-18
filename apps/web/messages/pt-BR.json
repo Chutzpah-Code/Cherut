@@ -1427,9 +1427,9 @@
         "calm": "Calma",
         "focused": "Focado",
         "excited": "Animado",
-        "anxious": "Ansioso",
-        "tired": "Cansado",
-        "scattered": "Disperso"
+        "grateful": "Grato",
+        "hopeful": "Esperançoso",
+        "energized": "Energizado"
       },
       "energyLabel": "Energia",
       "confidenceLabel": "Confiança",

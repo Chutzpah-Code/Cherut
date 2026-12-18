@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { Stack, Text, SimpleGrid, UnstyledButton, Button } from '@mantine/core';
 import { TappableScale } from '@/components/ui/TappableScale';
 
-const SESSION_FEELINGS = ['calm', 'focused', 'excited', 'anxious', 'tired', 'scattered'] as const;
+const SESSION_FEELINGS = ['calm', 'focused', 'excited', 'grateful', 'hopeful', 'energized'] as const;
 
 interface CheckInStepProps {
   feeling: string | null;

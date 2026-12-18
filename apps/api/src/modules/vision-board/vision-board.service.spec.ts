@@ -526,23 +526,28 @@ describe('VisionBoardService', () => {
       );
     });
 
-    it("also updates the item's current state for every entry", async () => {
+    it("updates the item's current energy/confidence for every entry, but not currentEmotion", async () => {
       await service.logPracticeSession(
         USER,
         [{ itemId: 'item-1', date: '2026-01-01' }],
-        'calm',
+        'excited',
         6,
         9,
       );
 
+      // The check-in's "feeling" (calm/focused/excited/...) is a different,
+      // incompatible vocabulary from currentEmotion's own set (calm/
+      // confidence/courage/...) — writing it here broke the label lookup
+      // for any value outside that set, rendering the raw translation key.
       expect(mockBatch.update).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({
-          currentEmotion: 'calm',
           currentEnergy: 6,
           currentConfidence: 9,
         }),
       );
+      const [, itemUpdate] = mockBatch.update.mock.calls[0];
+      expect(itemUpdate).not.toHaveProperty('currentEmotion');
       expect(mockBatch.commit).toHaveBeenCalled();
     });
   });

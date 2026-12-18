@@ -607,9 +607,16 @@ export class VisionBoardService {
         updatedAt: now,
       });
 
+      // currentEmotion is intentionally left untouched here — it's the
+      // editDrawer's own 10-option "how are you feeling right now?"
+      // vocabulary (calm, confidence, courage, ...), while `feeling` is the
+      // session check-in's separate 6-option vocabulary (calm, focused,
+      // excited, ...). Writing the latter into the former broke the label
+      // lookup for any value outside the editDrawer's set (e.g. "excited"),
+      // rendering the raw translation key instead of text. Energy/confidence
+      // are both plain 1-10 scales in both places, so those stay in sync.
       const itemRef = db.collection(this.COLLECTION_NAME).doc(entry.itemId);
       batch.update(itemRef, {
-        currentEmotion: feeling,
         currentEnergy: energy,
         currentConfidence: confidence,
         updatedAt: now,

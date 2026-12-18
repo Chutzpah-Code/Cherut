@@ -23,3 +23,15 @@ export function countFilledVisualizationFields(item: Partial<VisionBoardItem>): 
     return count + (typeof value === 'string' && value.trim() ? 1 : 0);
   }, 0);
 }
+
+// currentEmotion's valid values ("how are you feeling right now?", in the
+// edit drawer) — a separate, smaller vocabulary from the session player's
+// own check-in feelings. Exported so callers can validate a stored value
+// before passing it to t() — currentEmotion used to also get overwritten
+// by the check-in's feeling (a different vocabulary), so an old item can
+// still hold a value outside this list; translating that blindly renders
+// the raw missing-key string instead of falling back gracefully.
+export const EDIT_DRAWER_FEELING_OPTIONS = [
+  'calm', 'confidence', 'courage', 'clarity', 'gratitude',
+  'motivation', 'security', 'freedom', 'focus', 'joy',
+] as const;
