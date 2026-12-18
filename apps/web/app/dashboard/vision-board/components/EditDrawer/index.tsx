@@ -42,6 +42,7 @@ export function EditDrawer({ opened, onClose, item, initialTab = 'meta', onDelet
 
   const mountedRef = useRef(false);
   const dirtyRef = useRef(false);
+  const audioMountedRef = useRef(false);
 
   // Re-hydrate the form whenever the panel is opened for a (possibly new) item.
   useEffect(() => {
@@ -50,6 +51,7 @@ export function EditDrawer({ opened, onClose, item, initialTab = 'meta', onDelet
     setTab(initialTab);
     mountedRef.current = false;
     dirtyRef.current = false;
+    audioMountedRef.current = false;
     setSaveStatus('idle');
     setShowErrors(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -79,6 +81,37 @@ export function EditDrawer({ opened, onClose, item, initialTab = 'meta', onDelet
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedFormState]);
+
+  // Audio is a discrete pick (a radio option, a file upload), not a
+  // keystroke stream — save it immediately instead of waiting out the text
+  // fields' 500ms debounce. Combined with useUpdateVisionBoardItem's
+  // optimistic cache update, this is what lets "Visualize now" (right here
+  // in the footer) pick up a just-chosen track instead of the pre-edit one.
+  useEffect(() => {
+    if (!audioMountedRef.current) {
+      audioMountedRef.current = true;
+      return;
+    }
+    if (mode !== 'edit' || !item) return;
+    setSaveStatus('pending');
+    updateMutation.mutate(
+      {
+        id: item.id,
+        dto: {
+          audioType: formState.audioType,
+          audioTrackId: formState.audioType === 'system' ? formState.audioTrackId : undefined,
+          audioFileUrl: formState.audioType === 'file' ? formState.audioFileUrl : undefined,
+          audioDurationSec: formState.audioType === 'file' ? formState.audioDurationSec : undefined,
+          audioSizeBytes: formState.audioType === 'file' ? formState.audioSizeBytes : undefined,
+        },
+      },
+      {
+        onSuccess: () => setSaveStatus('saved'),
+        onError: () => setSaveStatus('error'),
+      },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formState.audioType, formState.audioTrackId, formState.audioFileUrl]);
 
   const setField: <K extends keyof EditDrawerFormState>(key: K, value: EditDrawerFormState[K]) => void = (key, value) => {
     setFormState((prev) => ({ ...prev, [key]: value }));

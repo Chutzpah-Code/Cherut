@@ -48,6 +48,20 @@ export default function VisionBoardPage() {
   const activeItems = useMemo(() => (nonArchivedItems ?? []).filter((i) => !i.completed), [nonArchivedItems]);
   const completedItems = useMemo(() => (nonArchivedItems ?? []).filter((i) => !!i.completed), [nonArchivedItems]);
 
+  // Keeps the drawer (and anything it hands off to, like "Visualize now")
+  // reading live, cache-backed data instead of the snapshot taken when it
+  // was opened — otherwise a field edited inside it (audio, in particular)
+  // only reflects elsewhere once the invalidate+refetch round-trip
+  // completes, which "Visualize now" could easily race past.
+  const liveEditingItem = useMemo(() => {
+    if (!editingItem) return null;
+    return (
+      nonArchivedItems?.find((i) => i.id === editingItem.id) ??
+      archivedItems?.find((i) => i.id === editingItem.id) ??
+      editingItem
+    );
+  }, [nonArchivedItems, archivedItems, editingItem]);
+
   const isLoading = currentFilter === 'archived' ? archivedLoading : nonArchivedLoading;
 
   const handleCreateNew = () => {
@@ -290,7 +304,7 @@ export default function VisionBoardPage() {
       <EditDrawer
         opened={editDrawerOpen}
         onClose={() => { setEditDrawerOpen(false); setEditingItem(null); }}
-        item={editingItem}
+        item={liveEditingItem}
         initialTab={editInitialTab}
         onDelete={handleDelete}
         onVisualizeNow={(item) => { setEditDrawerOpen(false); handleVisualize(item); }}

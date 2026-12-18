@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { visionBoardApi, CreateVisionBoardItemDto, UpdateVisionBoardItemDto } from '@/lib/api/services/vision-board';
+import { visionBoardApi, CreateVisionBoardItemDto, UpdateVisionBoardItemDto, VisionBoardItem } from '@/lib/api/services/vision-board';
 
 /**
  * 🖼️ REACT QUERY HOOKS PARA VISION BOARD
@@ -60,6 +60,26 @@ export const useUpdateVisionBoardItem = () => {
   return useMutation({
     mutationFn: ({ id, dto }: { id: string; dto: UpdateVisionBoardItemDto }) =>
       visionBoardApi.update(id, dto),
+    onMutate: async ({ id, dto }) => {
+      await queryClient.cancelQueries({ queryKey: ['vision-board-items'] });
+      const previous = queryClient.getQueriesData<VisionBoardItem[]>({ queryKey: ['vision-board-items'] });
+
+      // Patches every cached vision-board-items list (active + archived) —
+      // without this, a field edited in the drawer (audio, in particular)
+      // only reflects elsewhere once the invalidate+refetch round-trip
+      // completes, so clicking "Visualize now" right after picking a track
+      // could still read the pre-edit item.
+      queryClient.setQueriesData<VisionBoardItem[]>({ queryKey: ['vision-board-items'] }, (old) =>
+        Array.isArray(old) ? old.map((item) => (item.id === id ? { ...item, ...dto } : item)) : old,
+      );
+
+      return { previous };
+    },
+    onError: (_err, _vars, context) => {
+      context?.previous?.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['vision-board-items'] });
     },
