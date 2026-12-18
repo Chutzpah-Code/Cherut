@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { Modal, Box, Group, ActionIcon, Text, Button, Stack } from '@mantine/core';
-import { X, Play, Pause, Volume2, VolumeX } from 'lucide-react';
+import { X, Play, Pause } from 'lucide-react';
 import { VisionBoardItem } from '@/lib/api/services/vision-board';
 import { useSessionState, useLogPracticeSession } from '@/hooks/useVisionBoard';
 import { SYSTEM_TRACKS } from '@/lib/vision-board/system-tracks';
@@ -63,7 +63,6 @@ export function SessionPlayer({ opened, onClose, items }: SessionPlayerProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const loadedUrlRef = useRef<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
   const [audioBlocked, setAudioBlocked] = useState(false);
 
   useEffect(() => {
@@ -102,10 +101,11 @@ export function SessionPlayer({ opened, onClose, items }: SessionPlayerProps) {
   // audio to start playing with sound when play() is called synchronously
   // inside a user-gesture handler (a click) — deferring this into a
   // useEffect that merely reacts to a later state change loses that
-  // guarantee in stricter browsers (Safari especially), and the previous
-  // code swallowed the rejection silently, so it looked like the audio
-  // "just didn't play". This is called directly from the click handlers
-  // below, not only from the effect further down.
+  // guarantee in stricter browsers (Safari especially). play() must also
+  // not be deferred behind the old pre-fade's requestAnimationFrame loop
+  // (even a 0→0 no-op fade still ran across several async frames before
+  // calling play()), which silently broke the same gesture requirement —
+  // play() now runs in the same tick as the click that triggered it.
   const primeAudioFor = (item: VisionBoardItem | undefined) => {
     const audio = getAudioElement();
     const resolved = resolveAudio(item);
@@ -119,16 +119,14 @@ export function SessionPlayer({ opened, onClose, items }: SessionPlayerProps) {
 
     if (loadedUrlRef.current === resolved.url) return;
     loadedUrlRef.current = resolved.url;
-    fadeVolume(audio, 0, 250, () => {
-      audio.src = resolved.url;
-      audio.muted = isMuted;
-      audio.play().then(() => {
-        setIsPlaying(true);
-        setAudioBlocked(false);
-        fadeVolume(audio, 0.7, 500);
-      }).catch(() => {
-        setAudioBlocked(true);
-      });
+    audio.src = resolved.url;
+    audio.volume = 0;
+    audio.play().then(() => {
+      setIsPlaying(true);
+      setAudioBlocked(false);
+      fadeVolume(audio, 0.7, 500);
+    }).catch(() => {
+      setAudioBlocked(true);
     });
   };
 
@@ -220,13 +218,6 @@ export function SessionPlayer({ opened, onClose, items }: SessionPlayerProps) {
     }
   };
 
-  const toggleMute = () => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.muted = !audio.muted;
-    setIsMuted(audio.muted);
-  };
-
   if (!opened) return null;
 
   const totalSegments = items.length * STEPS.length;
@@ -263,9 +254,6 @@ export function SessionPlayer({ opened, onClose, items }: SessionPlayerProps) {
             <>
               <ActionIcon variant="subtle" size={36} radius="xl" onClick={togglePlayPause} style={{ color: '#fff', backgroundColor: 'rgba(255,255,255,0.12)' }} aria-label={isPlaying ? t('pauseAudio') : t('playAudio')}>
                 {isPlaying ? <Pause size={16} /> : <Play size={16} />}
-              </ActionIcon>
-              <ActionIcon variant="subtle" size={36} radius="xl" onClick={toggleMute} style={{ color: '#fff', backgroundColor: 'rgba(255,255,255,0.12)' }} aria-label={isMuted ? t('unmuteAudio') : t('muteAudio')}>
-                {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
               </ActionIcon>
               {currentAudio.label && (
                 <Text size="xs" style={{ color: 'rgba(255,255,255,0.65)', whiteSpace: 'nowrap' }}>{tAudioTracks(`${currentAudio.label}.label`)}</Text>

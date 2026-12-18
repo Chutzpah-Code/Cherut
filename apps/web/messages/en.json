@@ -1462,8 +1462,6 @@
       "backToBoard": "Back to board",
       "playAudio": "Play",
       "pauseAudio": "Pause",
-      "muteAudio": "Mute",
-      "unmuteAudio": "Unmute",
       "tapToEnableSound": "Tap to enable sound"
     },
     "practiceHistory": {

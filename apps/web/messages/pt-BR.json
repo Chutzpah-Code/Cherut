@@ -1462,8 +1462,6 @@
       "backToBoard": "Voltar ao quadro",
       "playAudio": "Tocar",
       "pauseAudio": "Pausar",
-      "muteAudio": "Silenciar",
-      "unmuteAudio": "Ativar som",
       "tapToEnableSound": "Toque para ativar o som"
     },
     "practiceHistory": {
